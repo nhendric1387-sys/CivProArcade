@@ -728,6 +728,13 @@
     color:#8a3a2e; margin:8px 0 10px;
   }
   #reviewMissed{ max-height:260px; overflow-y:auto; padding-right:4px; }
+  #secretReviewMissed{ max-height:320px; overflow-y:auto; padding-right:4px; }
+  .secret-review-answers{
+    width:100%; font-family:'VT323',monospace; font-size:16px; line-height:1.4;
+    color:#4a4335; margin-top:2px;
+  }
+  .secret-review-answers .got{ color:#2f6f4f; }
+  .secret-review-answers .missing{ color:#8a3a2e; font-weight:bold; }
   .review-clean{ font-family:'VT323',monospace; font-size:19px; color:#6b6152; text-align:center; margin:14px 0; }
   .review-list{ list-style:none; margin:0; padding:0; }
   .review-list li{
@@ -867,6 +874,85 @@
 
     .order-body{ margin-top:16px; }
   }
+
+  /* ================= hidden hotspot (home screen) ================= */
+  .prof-hotspot{
+    position:absolute;
+    z-index:5;
+    background:transparent;
+    border:none;
+    margin:0;
+    padding:0;
+    cursor:default;
+    -webkit-tap-highlight-color:transparent;
+    appearance:none;
+    -webkit-appearance:none;
+    outline:none;
+  }
+  .prof-hotspot:focus{ outline:none; }
+
+  /* ================= secret password modal ================= */
+  .secret-input{
+    width:100%;
+    font-family:'VT323',monospace;
+    font-size:24px;
+    padding:10px 12px;
+    background:var(--coal-black);
+    border:2px solid var(--slate-light);
+    color:var(--paper);
+    margin-bottom:4px;
+    text-align:center;
+    letter-spacing:.2em;
+  }
+  .secret-input::placeholder{ color:var(--dust); letter-spacing:normal; }
+  .secret-input.wrong{ border-color:#c0392b; animation:secretShake .3s; }
+  @keyframes secretShake{
+    0%, 100%{ transform:translateX(0); }
+    25%{ transform:translateX(-6px); }
+    75%{ transform:translateX(6px); }
+  }
+
+  /* ================= secret game: round header ================= */
+  .secret-round-banner{
+    font-family:'Press Start 2P',monospace; font-size:13px;
+    color:var(--lantern); text-align:center; letter-spacing:.05em;
+    margin:0 0 4px;
+  }
+  .secret-sub-banner{
+    font-family:'VT323',monospace; font-size:18px;
+    color:var(--paper-dim); text-align:center; margin:0 0 16px;
+  }
+  .secret-slots{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+    margin:14px 0;
+  }
+  .secret-slot{
+    font-family:'VT323',monospace; font-size:16px;
+    padding:6px 10px; min-width:40px; text-align:center;
+    border:2px solid var(--slate-light);
+    background:var(--coal-black);
+    color:var(--dust);
+  }
+  .secret-slot.filled{
+    border-color:var(--lantern);
+    background:rgba(242,182,50,.12);
+    color:var(--paper);
+  }
+  .secret-progress{
+    font-family:'VT323',monospace; font-size:16px;
+    color:var(--paper-dim); text-align:center; margin:0 0 6px;
+  }
+  .secret-result-table{
+    width:100%; max-width:420px; margin:0 auto 18px;
+    font-family:'VT323',monospace; font-size:18px;
+    border-collapse:collapse;
+  }
+  .secret-result-table td{
+    padding:6px 10px; border-bottom:1px solid var(--slate-light);
+    color:var(--paper-dim);
+  }
+  .secret-result-table td:last-child{ text-align:right; color:var(--paper); }
+  .secret-result-table tr.total td{ color:var(--lantern); font-weight:bold; }
 </style>
 
 <div id="cabinet">
@@ -885,6 +971,8 @@
     <div class="leaky-barrel" id="leakyBarrel" title="???">
       <div class="leaky-tip" id="leakyTip">"It's not dumping, it's just... leaky." — anonymous 1L, immortalized forever.</div>
     </div>
+
+    <button type="button" class="prof-hotspot" id="profHotspot" aria-label="" tabindex="-1"></button>
   </section>
 
   <!-- ===== HOW TO PLAY ===== -->
@@ -1146,6 +1234,83 @@
     <p class="sub-status" id="reviewSubStatus"></p>
   </section>
 
+  <!-- ===== SECRET GAME: HOW TO PLAY ===== -->
+  <section class="screen" id="screen-secretHowto" hidden>
+    <div class="howto-board">
+      <h2 class="howto-title">65 IN ORDER</h2>
+      <p class="howto-sub">How to play</p>
+      <ol class="howto-rules">
+        <li>65 questions, always in the same order — the point is to learn the sequence, not just the answers.</li>
+        <li>One clock for the whole run. You start with 60 seconds.</li>
+        <li>Every question you clear adds 15 seconds back — get good and the clock keeps growing.</li>
+        <li>Some questions need more than one answer. Type one answer and hit Enter; it fills a slot. Order doesn't matter, and close spellings or shortened names are fine.</li>
+        <li>No levels, no breaks — it just keeps going until you finish all 65 or the clock runs out.</li>
+      </ol>
+      <div class="howto-tray"></div>
+    </div>
+    <div class="end-actions">
+      <button class="btn" id="secretStartBtn">Start</button>
+      <button class="btn secondary" id="secretHowtoHomeBtn">Back to Arcade</button>
+    </div>
+  </section>
+
+  <!-- ===== SECRET GAME: PLAY ===== -->
+  <section class="screen" id="screen-secretGame" hidden>
+    <div class="game-hud">
+      <div class="hud-block">
+        <span class="hud-label">Question</span>
+        <span class="timer" id="secretRoundDisplay">1/65</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Time</span>
+        <span class="timer" id="secretTimerDisplay">60</span>
+      </div>
+      <div class="hud-block">
+        <span class="hud-label">Collected</span>
+        <span class="score-display" id="secretScoreDisplay">0/65</span>
+      </div>
+      <div class="hud-block hud-exit">
+        <button class="btn secondary hud-exit-btn" type="button" id="secretExitBtn">Back to Arcade</button>
+      </div>
+    </div>
+
+    <div class="game-body">
+      <div class="game-main">
+        <p class="secret-round-banner" id="secretRoundBanner">QUESTION 1 OF 65</p>
+        <div class="prompt-box">
+          <p class="prompt-eyebrow" id="secretPromptTag">AFFIRMATIVE</p>
+          <p class="prompt-text" id="secretPromptText">—</p>
+        </div>
+        <p class="secret-progress" id="secretProgress">0 of 1 collected</p>
+        <div class="secret-slots" id="secretSlots"></div>
+
+        <div class="type-answer-area">
+          <input type="text" class="type-input" id="secretTypeInput" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80" placeholder="Type an answer…">
+          <p class="type-feedback" id="secretTypeFeedback">&nbsp;</p>
+          <div class="answer-actions">
+            <button class="btn" type="button" id="secretSubmitBtn">Submit (Enter)</button>
+            <button class="btn secondary" type="button" id="secretSkipBtn">Skip (Esc)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SECRET GAME: RESULT ===== -->
+  <section class="screen" id="screen-secretResult" hidden>
+    <div class="howto-board review-board">
+      <h2 class="howto-title">RUN COMPLETE</h2>
+      <p class="howto-sub" id="secretResultSub">Run complete.</p>
+      <table class="secret-result-table" id="secretResultTable"></table>
+      <p class="review-eyebrow">Missed or skipped</p>
+      <div id="secretReviewMissed"></div>
+    </div>
+    <div class="end-actions">
+      <button class="btn" id="secretPlayAgainBtn">Play Again</button>
+      <button class="btn secondary" id="secretResultHomeBtn">Back to Arcade</button>
+    </div>
+  </section>
+
   <!-- ===== HIGH SCORE NAME MODAL ===== -->
   <div class="modal-overlay" id="highscoreModal" hidden>
     <div class="modal-card">
@@ -1158,6 +1323,21 @@
       <div class="modal-actions">
         <button class="btn" id="highscoreSaveBtn">Save Score</button>
         <button class="btn secondary" id="highscoreSkipBtn">No thanks</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SECRET PASSWORD MODAL ===== -->
+  <div class="modal-overlay" id="secretPassModal" hidden>
+    <div class="modal-card">
+      <p class="modal-eyebrow">???</p>
+      <h2 class="modal-title">Password Required</h2>
+      <label for="secretPassInput">Enter password</label>
+      <input id="secretPassInput" class="secret-input" type="password" maxlength="40" placeholder="••••••••" autocomplete="off">
+      <div class="name-error" id="secretPassError">&nbsp;</div>
+      <div class="modal-actions">
+        <button class="btn" id="secretPassSubmitBtn">Enter</button>
+        <button class="btn secondary" id="secretPassCancelBtn">Cancel</button>
       </div>
     </div>
   </div>
@@ -1858,6 +2038,1470 @@
   ];
 
 
+  var SECRET_QUESTIONS = [
+  {
+    "q": 1,
+    "section": "Affirmative",
+    "hint": "EO 14160 — lawyer's role",
+    "prompt": "Which case limited universal injunctions against Executive Order 14160?",
+    "answers": [
+      [
+        "Trump v. CASA",
+        "CASA",
+        "Trump v CASA"
+      ]
+    ]
+  },
+  {
+    "q": 2,
+    "section": "Affirmative",
+    "hint": "Settlement negotiations and ABA Rule 1.7",
+    "prompt": "Which case's fee or settlement-class strategy created a Rule 1.7 conflict of interest?",
+    "answers": [
+      [
+        "Adorno",
+        "Fla. Bar v. Adorno",
+        "Florida Bar v. Adorno"
+      ]
+    ]
+  },
+  {
+    "q": 3,
+    "section": "Affirmative",
+    "hint": "Argentina's Dirty War",
+    "prompt": "Name the general jurisdiction case about Argentina's Dirty War.",
+    "answers": [
+      [
+        "Daimler",
+        "Daimler AG v. Bauman",
+        "Daimler v. Bauman"
+      ]
+    ]
+  },
+  {
+    "q": 4,
+    "section": "Affirmative",
+    "hint": "Rule 20",
+    "prompt": "Fact investigation for multi-plaintiff commonality: name the case and both Rule 20 subsections.",
+    "answers": [
+      [
+        "Mosley",
+        "Mosley v. General Motors",
+        "Mosley v. GM"
+      ],
+      [
+        "20(a)(1)(A)",
+        "20a1A"
+      ],
+      [
+        "20(a)(1)(B)",
+        "20a1B"
+      ]
+    ]
+  },
+  {
+    "q": 5,
+    "section": "Affirmative",
+    "hint": "Hitching post",
+    "prompt": "Hitching post: name the case, the cause of action, the fee statute, and the theory of proof that beats qualified immunity.",
+    "answers": [
+      [
+        "Hope v. Pelzer",
+        "Hope"
+      ],
+      [
+        "1983",
+        "§ 1983",
+        "section 1983"
+      ],
+      [
+        "1988",
+        "§ 1988",
+        "section 1988"
+      ],
+      [
+        "Fair warning",
+        "fair notice"
+      ]
+    ]
+  },
+  {
+    "q": 6,
+    "section": "Affirmative",
+    "hint": "§ 2412",
+    "prompt": "List the four elements for fees under § 2412 (EAJA).",
+    "answers": [
+      [
+        "United States is a party",
+        "US is a party",
+        "US party"
+      ],
+      [
+        "Prevailing party"
+      ],
+      [
+        "Reasonable fees (lodestar)",
+        "lodestar",
+        "reasonable fees",
+        "reasonablefeeslodestar"
+      ],
+      [
+        "Not substantially justified",
+        "US not substantially justified"
+      ]
+    ]
+  },
+  {
+    "q": 7,
+    "section": "Affirmative",
+    "hint": "Rule 8",
+    "prompt": "Name the Rule 8 pleading-error cases: three affirmative (8(a)) and one defensive (8(b)).",
+    "answers": [
+      [
+        "Twombly",
+        "Bell Atlantic v. Twombly"
+      ],
+      [
+        "Iqbal",
+        "Ashcroft v. Iqbal"
+      ],
+      [
+        "McCleary-Evans",
+        "McCleary"
+      ],
+      [
+        "Zielinski",
+        "Zielinski v. Philadelphia Piers"
+      ]
+    ]
+  },
+  {
+    "q": 8,
+    "section": "Affirmative",
+    "hint": "Gulf Oil v. Gilbert",
+    "prompt": "Gulf Oil v. Gilbert: name the case that applied Gilbert and held that less favorable law alone won't defeat an FNC dismissal, then name the two categories of factors from the Gilbert test.",
+    "answers": [
+      [
+        "Piper",
+        "Piper Aircraft v. Reyno",
+        "Piper v. Reyno"
+      ],
+      [
+        "Private interest factors",
+        "private factors",
+        "private interest"
+      ],
+      [
+        "Public interest factors",
+        "public factors",
+        "public interest"
+      ]
+    ]
+  },
+  {
+    "q": 9,
+    "section": "Affirmative",
+    "hint": "Gibbs",
+    "prompt": "Name the five cases where Gibbs-based SMJ principles threatened joinder of claims, parties, or remedies.",
+    "answers": [
+      [
+        "Finley",
+        "Finley v. United States"
+      ],
+      [
+        "Kroger",
+        "Owen Equipment v. Kroger"
+      ],
+      [
+        "Allapattah",
+        "Exxon v. Allapattah"
+      ],
+      [
+        "Szendrey-Ramos",
+        "Szendrey"
+      ],
+      [
+        "Royal Canin",
+        "Royal Canin v. Wullschleger"
+      ]
+    ]
+  },
+  {
+    "q": 10,
+    "section": "Affirmative",
+    "hint": "Starts as § 1404, ends as Erie/Hanna",
+    "prompt": "Name the case that starts as a § 1404(a) transfer question and ends as a guided Erie question.",
+    "answers": [
+      [
+        "Stewart v. Ricoh",
+        "Stewart",
+        "Stewart Organization v. Ricoh",
+        "Ricoh"
+      ]
+    ]
+  },
+  {
+    "q": 11,
+    "section": "Affirmative",
+    "hint": "Full faith and credit / claim preclusion",
+    "prompt": "Name the four cases that raised preclusion and full faith and credit.",
+    "answers": [
+      [
+        "Harris",
+        "Harris v. R.J. Reynolds"
+      ],
+      [
+        "Engle",
+        "Engle v. Liggett"
+      ],
+      [
+        "Semtek",
+        "Semtek v. Lockheed"
+      ],
+      [
+        "Shutts",
+        "Phillips Petroleum v. Shutts",
+        "Phillips"
+      ]
+    ]
+  },
+  {
+    "q": 12,
+    "section": "Affirmative",
+    "hint": "Rule 68",
+    "prompt": "Name the Rule 68 case and the subsection it interprets, then name the Florida rule that lets either side make a settlement proposal.",
+    "answers": [
+      [
+        "Marek v. Chesny",
+        "Marek"
+      ],
+      [
+        "68(d)",
+        "Rule 68(d)",
+        "68d",
+        "rule68d"
+      ],
+      [
+        "1.442",
+        "Fla. R. Civ. P. 1.442",
+        "Rule 1.442"
+      ]
+    ]
+  },
+  {
+    "q": 13,
+    "section": "Affirmative",
+    "hint": "Rule 16",
+    "prompt": "Rule 16(f) sanctions incorporate which provision?",
+    "answers": [
+      [
+        "37(b)(2)(A)(ii)-(vii)",
+        "37(b)(2)(A)",
+        "Rule 37(b)(2)(A)",
+        "37b2aiivii",
+        "37b2a",
+        "rule37b2a"
+      ]
+    ]
+  },
+  {
+    "q": 14,
+    "section": "Affirmative",
+    "hint": "Discovery jurisdiction question",
+    "prompt": "Jurisdictional discovery on foreign manufacturers or foreign subsidiaries: name the three cases.",
+    "answers": [
+      [
+        "Goodyear",
+        "Goodyear v. Brown"
+      ],
+      [
+        "Nicastro",
+        "J. McIntyre v. Nicastro",
+        "McIntyre"
+      ],
+      [
+        "Daimler",
+        "Daimler AG v. Bauman"
+      ]
+    ]
+  },
+  {
+    "q": 15,
+    "section": "Affirmative",
+    "hint": "Rule 12(b) and 56(a) together",
+    "prompt": "Name the bridge rule and the three rules it connects.",
+    "answers": [
+      [
+        "12(d)",
+        "Rule 12(d)",
+        "12d",
+        "rule12d"
+      ],
+      [
+        "12(b)(6)",
+        "Rule 12(b)(6)",
+        "12b6",
+        "rule12b6"
+      ],
+      [
+        "12(c)",
+        "Rule 12(c)",
+        "12c",
+        "rule12c"
+      ],
+      [
+        "56(a)",
+        "Rule 56(a)",
+        "56",
+        "56a",
+        "rule56a"
+      ]
+    ]
+  },
+  {
+    "q": 16,
+    "section": "Affirmative",
+    "hint": "Rule 23 (watch for all/none)",
+    "prompt": "Name the five cases where courts struggled to manage a class action under 23(b)(1), (2), or (3).",
+    "answers": [
+      [
+        "Ortiz",
+        "Ortiz v. Fibreboard"
+      ],
+      [
+        "Wal-Mart",
+        "Wal-Mart v. Dukes",
+        "Dukes",
+        "Walmart"
+      ],
+      [
+        "Amchem",
+        "Amchem v. Windsor"
+      ],
+      [
+        "Eisen",
+        "Eisen v. Carlisle"
+      ],
+      [
+        "Engle",
+        "Engle v. Liggett"
+      ]
+    ]
+  },
+  {
+    "q": 17,
+    "section": "Affirmative",
+    "hint": "Rules 50 and 56",
+    "prompt": "Name the five cases where defendants would move under 50(a) if summary judgment fails.",
+    "answers": [
+      [
+        "Adickes",
+        "Adickes v. Kress"
+      ],
+      [
+        "Celotex",
+        "Celotex v. Catrett"
+      ],
+      [
+        "Anderson v. Liberty Lobby",
+        "Liberty Lobby"
+      ],
+      [
+        "Scott v. Harris",
+        "Scott"
+      ],
+      [
+        "Tolan",
+        "Tolan v. Cotton"
+      ]
+    ]
+  },
+  {
+    "q": 18,
+    "section": "Affirmative",
+    "hint": "Rule 52(b)",
+    "prompt": "A Rule 52(b) motion to amend findings usually accompanies which motion?",
+    "answers": [
+      [
+        "Rule 59",
+        "59",
+        "motion for new trial",
+        "new trial"
+      ]
+    ]
+  },
+  {
+    "q": 19,
+    "section": "Affirmative",
+    "hint": "§§ 1291 and 1651",
+    "prompt": "Name the three cases that pair § 1291 with § 1651.",
+    "answers": [
+      [
+        "WWVW",
+        "World-Wide Volkswagen",
+        "World-Wide Volkswagen v. Woodson"
+      ],
+      [
+        "Syngenta",
+        "Syngenta v. Henson"
+      ],
+      [
+        "Atlantic Marine"
+      ]
+    ]
+  },
+  {
+    "q": 20,
+    "section": "Affirmative",
+    "hint": "Preclusion",
+    "prompt": "Name the four cases on the review game's preclusion-only list.",
+    "answers": [
+      [
+        "Miller v. City of Fort Myers",
+        "Miller",
+        "Miller v. Fort Myers"
+      ],
+      [
+        "Amchem",
+        "Amchem v. Windsor"
+      ],
+      [
+        "Rivet",
+        "Rivet v. Regions Bank"
+      ],
+      [
+        "Hansberry",
+        "Hansberry v. Lee"
+      ]
+    ]
+  },
+  {
+    "q": 21,
+    "section": "Affirmative",
+    "hint": "Rule 57 and §§ 2201–2202",
+    "prompt": "List the three-part declaratory judgment test from class, then say whether another adequate remedy bars a declaratory judgment under Rule 57.",
+    "answers": [
+      [
+        "Actual case or controversy",
+        "case or controversy",
+        "actual controversy"
+      ],
+      [
+        "Rights and legal relations",
+        "rights and relations"
+      ],
+      [
+        "Redressability"
+      ],
+      [
+        "No"
+      ]
+    ]
+  },
+  {
+    "q": 22,
+    "section": "Affirmative",
+    "hint": "Chambers v. NASCO and § 1927",
+    "prompt": "List the five sanction sources from Chambers, § 1927, and Rules 11 and 16.",
+    "answers": [
+      [
+        "11(c)(4)",
+        "Rule 11(c)(4)",
+        "11c4",
+        "rule11c4"
+      ],
+      [
+        "16(f)(1)",
+        "Rule 16(f)(1)",
+        "16f1",
+        "rule16f1"
+      ],
+      [
+        "16(f)(2)",
+        "Rule 16(f)(2)",
+        "16f2",
+        "rule16f2"
+      ],
+      [
+        "1927",
+        "§ 1927",
+        "section 1927"
+      ],
+      [
+        "Inherent power",
+        "inherent powers",
+        "inherent authority"
+      ]
+    ]
+  },
+  {
+    "q": 23,
+    "section": "Affirmative",
+    "hint": "Mottley",
+    "prompt": "Name the Mottley doctrine and the rule that lets SMJ be raised at any time.",
+    "answers": [
+      [
+        "Well-pleaded complaint rule",
+        "well-pleaded complaint",
+        "well pleaded complaint"
+      ],
+      [
+        "12(h)(3)",
+        "Rule 12(h)(3)",
+        "12h3",
+        "rule12h3"
+      ]
+    ]
+  },
+  {
+    "q": 24,
+    "section": "Affirmative",
+    "hint": "Dusenbery and Mullane",
+    "prompt": "Mullane's notice standard, and what Dusenbery says about receipt.",
+    "answers": [
+      [
+        "Reasonably calculated",
+        "reasonably calculated under all the circumstances"
+      ],
+      [
+        "Actual receipt not required",
+        "receipt not required"
+      ]
+    ]
+  },
+  {
+    "q": 25,
+    "section": "Affirmative",
+    "hint": "Devlin v. Scardelletti; Rules 23 and 24",
+    "prompt": "Devlin: can a nonnamed class member who objected appeal without intervening? Name the rule it didn't need.",
+    "answers": [
+      [
+        "Yes"
+      ],
+      [
+        "Rule 24",
+        "24"
+      ]
+    ]
+  },
+  {
+    "q": 26,
+    "section": "Defensive",
+    "hint": "Rule 11",
+    "prompt": "List the three improper purposes under Rule 11(b)(1).",
+    "answers": [
+      [
+        "Harass",
+        "to harass"
+      ],
+      [
+        "Unnecessary delay",
+        "cause unnecessary delay",
+        "delay"
+      ],
+      [
+        "Needlessly increase cost",
+        "needlessly increase the cost of litigation",
+        "increase cost"
+      ]
+    ]
+  },
+  {
+    "q": 27,
+    "section": "Defensive",
+    "hint": "Anderson and Rule 12 — defenses at trial",
+    "prompt": "Which Rule 12(b) defenses may still be raised at trial?",
+    "answers": [
+      [
+        "12(b)(1)",
+        "SMJ",
+        "12b1"
+      ],
+      [
+        "12(b)(6)",
+        "failure to state a claim",
+        "12b6"
+      ],
+      [
+        "12(b)(7)",
+        "failure to join",
+        "12b7"
+      ]
+    ]
+  },
+  {
+    "q": 28,
+    "section": "Defensive",
+    "hint": "§§ 1988 and 2412",
+    "prompt": "Which defendants unlock § 1988 fees, and which unlocks § 2412 fees?",
+    "answers": [
+      [
+        "Woburn",
+        "City of Woburn"
+      ],
+      [
+        "Massachusetts",
+        "Mass.",
+        "Commonwealth of Massachusetts"
+      ],
+      [
+        "EPA",
+        "federal government",
+        "United States"
+      ]
+    ]
+  },
+  {
+    "q": 29,
+    "section": "Defensive",
+    "hint": "Rule 12(b)(6)",
+    "prompt": "Veil pierced: does Pittston win a 12(b)(6) motion under Conley? Under Twombly/Iqbal?",
+    "answers": [
+      [
+        "Conley: No",
+        "Conley no",
+        "No under Conley"
+      ],
+      [
+        "Twiqbal: Yes",
+        "Twiqbal yes",
+        "Yes under Twombly/Iqbal",
+        "Twombly Iqbal yes"
+      ]
+    ]
+  },
+  {
+    "q": 30,
+    "section": "Defensive",
+    "hint": "§ 2201 and the corporate veil",
+    "prompt": "Declaratory judgment on the Pittston veil: name the rule, statute, and disclosure rule.",
+    "answers": [
+      [
+        "Rule 57",
+        "57"
+      ],
+      [
+        "2201",
+        "§ 2201",
+        "section 2201"
+      ],
+      [
+        "Rule 7.1",
+        "7.1",
+        "disclosure statement"
+      ]
+    ]
+  },
+  {
+    "q": 31,
+    "section": "Defensive",
+    "hint": "PJ in Prince, veil not pierced",
+    "prompt": "Without piercing the veil, name the two cases that still give PJ over Pittston in West Virginia.",
+    "answers": [
+      [
+        "Burnham",
+        "tag",
+        "Burnham v. Superior Court"
+      ],
+      [
+        "Mallory",
+        "registration",
+        "Mallory v. Norfolk Southern"
+      ]
+    ]
+  },
+  {
+    "q": 32,
+    "section": "Defensive",
+    "hint": "Rule 12(b)(7) — Prince",
+    "prompt": "Can Pittston win a 12(b)(7) motion? Answer and case.",
+    "answers": [
+      [
+        "No"
+      ],
+      [
+        "Temple v. Synthes",
+        "Temple"
+      ]
+    ]
+  },
+  {
+    "q": 33,
+    "section": "Defensive",
+    "hint": "Rule 65",
+    "prompt": "Can the Anderson plaintiffs get a preliminary injunction? Answer, key fact, and test.",
+    "answers": [
+      [
+        "No"
+      ],
+      [
+        "Wells closed",
+        "wells G and H closed",
+        "wells were closed"
+      ],
+      [
+        "Winter",
+        "Winter v. NRDC"
+      ]
+    ]
+  },
+  {
+    "q": 34,
+    "section": "Defensive",
+    "hint": "Rule 50(a) — coconut",
+    "prompt": "Can the Anderson defendants win a pre-verdict 50(a) motion? (coconut)",
+    "answers": [
+      [
+        "None of the above",
+        "none"
+      ]
+    ]
+  },
+  {
+    "q": 35,
+    "section": "Defensive",
+    "hint": "Diversity, kinda",
+    "prompt": "List four ways the Anderson plaintiffs can prevent removal.",
+    "answers": [
+      [
+        "Mottley",
+        "plead only state claims"
+      ],
+      [
+        "Strawbridge",
+        "join non-diverse defendant",
+        "UniFirst"
+      ],
+      [
+        "1441(b)(2)",
+        "forum defendant",
+        "1441b2"
+      ],
+      [
+        "1446(c)(1)",
+        "one-year bar",
+        "one year bar",
+        "1446c1"
+      ]
+    ]
+  },
+  {
+    "q": 36,
+    "section": "Defensive",
+    "hint": "Ferens / Van Dusen",
+    "prompt": "Ferens strategy: name the transfer statute and the two choice-of-law cases behind it.",
+    "answers": [
+      [
+        "1404(a)",
+        "§ 1404(a)",
+        "1404",
+        "1404a"
+      ],
+      [
+        "Klaxon",
+        "Klaxon v. Stentor"
+      ],
+      [
+        "Van Dusen",
+        "Van Dusen v. Barrack"
+      ]
+    ]
+  },
+  {
+    "q": 37,
+    "section": "Defensive",
+    "hint": "Woburn is a nonparty",
+    "prompt": "Can the defendants implead Woburn? Answer and rule.",
+    "answers": [
+      [
+        "Yes"
+      ],
+      [
+        "14(a)(1)",
+        "Rule 14(a)(1)",
+        "Rule 14",
+        "14a1",
+        "rule14a1"
+      ]
+    ]
+  },
+  {
+    "q": 38,
+    "section": "Defensive",
+    "hint": "Rule 11",
+    "prompt": "Name the three Rule 11 subdivisions and the matching ABA rule.",
+    "answers": [
+      [
+        "11(a)",
+        "Rule 11(a)",
+        "11a",
+        "rule11a"
+      ],
+      [
+        "11(b)",
+        "Rule 11(b)",
+        "11b",
+        "rule11b"
+      ],
+      [
+        "11(c)",
+        "Rule 11(c)",
+        "11c",
+        "rule11c"
+      ],
+      [
+        "ABA 3.1",
+        "3.1",
+        "Model Rule 3.1"
+      ]
+    ]
+  },
+  {
+    "q": 39,
+    "section": "Defensive",
+    "hint": "§ 1367",
+    "prompt": "List the four parts of § 1367(a).",
+    "answers": [
+      [
+        "Original jurisdiction",
+        "claim within original jurisdiction",
+        "anchor claim"
+      ],
+      [
+        "Same case or controversy",
+        "Gibbs",
+        "common nucleus"
+      ],
+      [
+        "Joinder of additional parties",
+        "joinder or intervention of additional parties",
+        "additional parties"
+      ],
+      [
+        "Subject to 1367(b) and (c)",
+        "1367(b) and (c)",
+        "(b) and (c)",
+        "subjectto1367bandc",
+        "1367bandc",
+        "bandc"
+      ]
+    ]
+  },
+  {
+    "q": 40,
+    "section": "Defensive",
+    "hint": "Mosley",
+    "prompt": "Mosley on defense: name the case, the joinder rule, and the two separate-trial rules.",
+    "answers": [
+      [
+        "Mosley",
+        "Mosley v. General Motors"
+      ],
+      [
+        "20(a)",
+        "Rule 20(a)",
+        "20a",
+        "rule20a"
+      ],
+      [
+        "20(b)",
+        "Rule 20(b)",
+        "20b",
+        "rule20b"
+      ],
+      [
+        "42(b)",
+        "Rule 42(b)",
+        "42b",
+        "rule42b"
+      ]
+    ]
+  },
+  {
+    "q": 41,
+    "section": "Defensive",
+    "hint": "Rule 14",
+    "prompt": "Impleader: name the case, the rule, and the two kinds of derivative liability.",
+    "answers": [
+      [
+        "Price v. CTB",
+        "Price"
+      ],
+      [
+        "14(a)(1)",
+        "Rule 14(a)(1)",
+        "14a1",
+        "rule14a1"
+      ],
+      [
+        "Contribution"
+      ],
+      [
+        "Indemnity",
+        "indemnification"
+      ]
+    ]
+  },
+  {
+    "q": 42,
+    "section": "Defensive",
+    "hint": "Kill your husband",
+    "prompt": "Kill-your-husband interpleader: name the case, the statute that failed and why, and what worked — then list the full steps of a statutory interpleader action under §§ 1335, 1397, and 2361.",
+    "answers": [
+      [
+        "Southern Farm Bureau",
+        "Southern Farm",
+        "Southern Farm Bureau v. Davis"
+      ],
+      [
+        "1335",
+        "§ 1335",
+        "1335(a)(1)",
+        "1335a1"
+      ],
+      [
+        "Minimal diversity",
+        "no minimal diversity",
+        "failed diversity"
+      ],
+      [
+        "Rule 22",
+        "22"
+      ],
+      [
+        "$500 and minimal diversity",
+        "500",
+        "minimal diversity"
+      ],
+      [
+        "Deposit or bond",
+        "deposit",
+        "bond"
+      ],
+      [
+        "Venue where any claimant resides",
+        "1397",
+        "venue"
+      ],
+      [
+        "Nationwide service",
+        "nationwide service of process",
+        "2361"
+      ],
+      [
+        "Injunction",
+        "restrain other proceedings"
+      ],
+      [
+        "Discharge stakeholder",
+        "discharge"
+      ]
+    ]
+  },
+  {
+    "q": 43,
+    "section": "Defensive",
+    "hint": "PJ under the specific jurisdiction cases",
+    "prompt": "Under WWVW, Daimler, BMS, and Anderson, what is the most important due process interest?",
+    "answers": [
+      [
+        "Burden on the defendant",
+        "burden on defendant",
+        "defendant's burden"
+      ]
+    ]
+  },
+  {
+    "q": 44,
+    "section": "Defensive",
+    "hint": "§ 1367",
+    "prompt": "Diversity case: name the subsection barring plaintiffs' claims against Rule 14/19/20/24 parties, and the case it codifies.",
+    "answers": [
+      [
+        "1367(b)",
+        "§ 1367(b)",
+        "1367b"
+      ],
+      [
+        "Kroger",
+        "Owen Equipment v. Kroger"
+      ]
+    ]
+  },
+  {
+    "q": 45,
+    "section": "Defensive",
+    "hint": "Full faith and credit, § 1738",
+    "prompt": "List the four exceptions to full faith and credit under § 1738.",
+    "answers": [
+      [
+        "No jurisdiction",
+        "lacked jurisdiction",
+        "no PJ or SMJ"
+      ],
+      [
+        "No due process",
+        "no notice"
+      ],
+      [
+        "No preclusive effect",
+        "no judgment preclusion"
+      ],
+      [
+        "Congressional exception",
+        "Congress exception"
+      ]
+    ]
+  },
+  {
+    "q": 46,
+    "section": "Defensive",
+    "hint": "Rule 65",
+    "prompt": "What must every injunction do under Rule 65(d)(1)(A)–(C)?",
+    "answers": [
+      [
+        "State the reasons",
+        "state reasons"
+      ],
+      [
+        "State terms specifically",
+        "state its terms specifically"
+      ],
+      [
+        "Describe acts in reasonable detail",
+        "describe in reasonable detail",
+        "no reference to complaint"
+      ]
+    ]
+  },
+  {
+    "q": 47,
+    "section": "Defensive",
+    "hint": "Twombly–Iqbal",
+    "prompt": "Before Iqbal, list the five 12(b)(6) rules of construction.",
+    "answers": [
+      [
+        "No set of facts",
+        "Conley"
+      ],
+      [
+        "Fair notice",
+        "fair notice and grounds"
+      ],
+      [
+        "Accept facts as true",
+        "facts as true"
+      ],
+      [
+        "Light most favorable to plaintiff",
+        "light most favorable",
+        "reasonable inferences"
+      ],
+      [
+        "8(e)",
+        "Rule 8(e)",
+        "8e",
+        "rule8e"
+      ]
+    ]
+  },
+  {
+    "q": 48,
+    "section": "Defensive",
+    "hint": "Allapattah (§ 1367)",
+    "prompt": "Allapattah: what's needed for co-plaintiffs below $75,000?",
+    "answers": [
+      [
+        "One plaintiff meets amount",
+        "one plaintiff over 75000",
+        "only one plaintiff"
+      ],
+      [
+        "Complete diversity still required",
+        "complete diversity"
+      ],
+      [
+        "1367(b) doesn't block",
+        "1367(b) does not block",
+        "plaintiff adding plaintiff",
+        "1367bdoesntblock",
+        "1367bdoesnotblock"
+      ]
+    ]
+  },
+  {
+    "q": 49,
+    "section": "Defensive",
+    "hint": "Rule 24",
+    "prompt": "CBS intervention in Anderson: name the rule and the four factors.",
+    "answers": [
+      [
+        "24(b)(1)(B)",
+        "Rule 24(b)",
+        "24(b)",
+        "24b1b",
+        "rule24b",
+        "24b"
+      ],
+      [
+        "Timely",
+        "timely motion"
+      ],
+      [
+        "Common question",
+        "common question of law or fact"
+      ],
+      [
+        "No undue delay or prejudice",
+        "no prejudice",
+        "24(b)(3)",
+        "24b3"
+      ],
+      [
+        "Public interest not represented",
+        "press interest not represented"
+      ]
+    ]
+  },
+  {
+    "q": 50,
+    "section": "Defensive",
+    "hint": "§ 1652",
+    "prompt": "Name § 1652, the case that reinterpreted it, and the case it overruled.",
+    "answers": [
+      [
+        "Rules of Decision Act",
+        "RDA"
+      ],
+      [
+        "Erie",
+        "Erie v. Tompkins"
+      ],
+      [
+        "Swift v. Tyson",
+        "Swift"
+      ]
+    ]
+  },
+  {
+    "q": 51,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Talevski / § 1983",
+    "prompt": "List the two § 1983 elements from Talevski, and the fee statute it unlocks.",
+    "answers": [
+      [
+        "Deprivation of a federal right",
+        "deprivation of right",
+        "federal right"
+      ],
+      [
+        "Under color of state law",
+        "color of state law"
+      ],
+      [
+        "1988",
+        "§ 1988"
+      ]
+    ]
+  },
+  {
+    "q": 52,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Berger — intervention",
+    "prompt": "Berger: name the rule and the element the legislators satisfied.",
+    "answers": [
+      [
+        "24(a)(2)",
+        "Rule 24(a)(2)",
+        "24a2",
+        "rule24a2"
+      ],
+      [
+        "Inadequate representation",
+        "not adequately represented",
+        "no adequate representation"
+      ]
+    ]
+  },
+  {
+    "q": 53,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Dupree v. Younger and Rule 56",
+    "prompt": "Dupree: which issues are preserved without Rule 50, and which two rules must a fact issue go through?",
+    "answers": [
+      [
+        "Purely legal issue",
+        "legal issue",
+        "purely legal"
+      ],
+      [
+        "50(a)",
+        "Rule 50(a)",
+        "50a",
+        "rule50a"
+      ],
+      [
+        "50(b)",
+        "Rule 50(b)",
+        "50b",
+        "rule50b"
+      ]
+    ]
+  },
+  {
+    "q": 54,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Mallory",
+    "prompt": "Mallory: name the basis for personal jurisdiction.",
+    "answers": [
+      [
+        "Consent by registration",
+        "registration",
+        "consent"
+      ]
+    ]
+  },
+  {
+    "q": 55,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Trump v. IRS and sanctions",
+    "prompt": "Trump v. IRS: list the Eleventh Circuit's three instances for Rule 11 sanctions.",
+    "answers": [
+      [
+        "No reasonable factual basis",
+        "no factual basis"
+      ],
+      [
+        "No reasonable chance legal theory",
+        "legal theory with no reasonable chance",
+        "frivolous legal theory"
+      ],
+      [
+        "Bad faith improper purpose",
+        "bad faith",
+        "improper purpose"
+      ]
+    ]
+  },
+  {
+    "q": 56,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Price applied to Grace / Styles",
+    "prompt": "Styles impleader: list the four pretrial motions available to Miami.",
+    "answers": [
+      [
+        "14(a)(1)",
+        "Rule 14(a)(1)",
+        "contribution",
+        "14a1",
+        "rule14a1"
+      ],
+      [
+        "12(b)(6)",
+        "Rule 12(b)(6)",
+        "12b6",
+        "rule12b6"
+      ],
+      [
+        "12(e)",
+        "Rule 12(e)",
+        "more definite statement",
+        "12e",
+        "rule12e"
+      ],
+      [
+        "12(f)",
+        "Rule 12(f)",
+        "motion to strike",
+        "12f",
+        "rule12f"
+      ]
+    ]
+  },
+  {
+    "q": 57,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Diamond Alternative Energy / Atlantic Marine backup",
+    "prompt": "Diamond, Jackson's dissent: what must a plaintiff show for standing? Then: what motion does CEI use to enforce its Georgia forum-selection clause?",
+    "answers": [
+      [
+        "Genuine injury that can actually be redressed by a court",
+        "genuine injury",
+        "redressable injury"
+      ],
+      [
+        "1404(a)",
+        "§ 1404(a)",
+        "motion to transfer",
+        "1404",
+        "1404a"
+      ]
+    ]
+  },
+  {
+    "q": 58,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Styles and judge shopping",
+    "prompt": "Judge shopping: name the consolidation rule and the defense's separate-trials rule.",
+    "answers": [
+      [
+        "42(a)",
+        "Rule 42(a)",
+        "consolidation",
+        "42a",
+        "rule42a"
+      ],
+      [
+        "42(b)",
+        "Rule 42(b)",
+        "separate trials",
+        "42b",
+        "rule42b"
+      ]
+    ]
+  },
+  {
+    "q": 59,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Iqbal and Hope v. Pelzer",
+    "prompt": "Iqbal vs. Hope: name each one's cause of action, Iqbal's pleading standard, and Hope's fee statute.",
+    "answers": [
+      [
+        "Bivens"
+      ],
+      [
+        "Plausible on its face",
+        "plausibility"
+      ],
+      [
+        "1983",
+        "§ 1983"
+      ],
+      [
+        "1988",
+        "§ 1988"
+      ]
+    ]
+  },
+  {
+    "q": 60,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Rule 23",
+    "prompt": "Fair housing moratorium: which type of class action?",
+    "answers": [
+      [
+        "23(b)(2)",
+        "Rule 23(b)(2)",
+        "b2",
+        "23b2",
+        "rule23b2"
+      ]
+    ]
+  },
+  {
+    "q": 61,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Berk v. Choy",
+    "prompt": "Name the four cases that upheld Federal Rules, like Berk v. Choy.",
+    "answers": [
+      [
+        "Sibbach",
+        "Sibbach v. Wilson"
+      ],
+      [
+        "Hanna",
+        "Hanna v. Plumer"
+      ],
+      [
+        "Burlington",
+        "Burlington Northern v. Woods"
+      ],
+      [
+        "Shady Grove",
+        "Shady Grove v. Allstate"
+      ]
+    ]
+  },
+  {
+    "q": 62,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Friends of the Everglades",
+    "prompt": "Which two stay factors are most critical to the Eleventh Circuit?",
+    "answers": [
+      [
+        "Likely success on the merits",
+        "success on the merits",
+        "factor 1"
+      ],
+      [
+        "Irreparable harm",
+        "irreparable injury",
+        "factor 2"
+      ]
+    ]
+  },
+  {
+    "q": 63,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Fla. Bar v. Farah",
+    "prompt": "Which Florida Bar rules was Farah charged with violating?",
+    "answers": [
+      [
+        "4-1.3",
+        "1.3",
+        "diligence"
+      ],
+      [
+        "4-1.4(a)",
+        "1.4(a)",
+        "communication",
+        "414a",
+        "14a"
+      ],
+      [
+        "4-1.16",
+        "1.16",
+        "declining or terminating"
+      ]
+    ]
+  },
+  {
+    "q": 64,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "ByoPlanet v. Johansson",
+    "prompt": "ByoPlanet: list the three ways bad faith is shown.",
+    "answers": [
+      [
+        "Fraud on the court",
+        "fraud upon the court"
+      ],
+      [
+        "Temple of justice defiled",
+        "temple of justice",
+        "defiled"
+      ],
+      [
+        "Knowingly or recklessly frivolous",
+        "reckless frivolous argument",
+        "hampers court order"
+      ]
+    ]
+  },
+  {
+    "q": 65,
+    "section": "Advanced / Pro Bono / New",
+    "hint": "Williams v. Reed",
+    "prompt": "On what ground did the Court reverse the Alabama Supreme Court?",
+    "answers": [
+      [
+        "Supremacy Clause",
+        "supremacy"
+      ]
+    ]
+  }
+];
+
+
   /* ---------------- Case Brief's topic groups (syllabus Themes) ---------------- */
   /* ---------------- the syllabus's six graded Themes (shared topic groups) ---------------- */
   var SYLLABUS_THEMES = [
@@ -2036,7 +3680,10 @@
     game: document.getElementById('screen-game'),
     review: document.getElementById('screen-review'),
     drillSetup: document.getElementById('screen-drillSetup'),
-    drill: document.getElementById('screen-drill')
+    drill: document.getElementById('screen-drill'),
+    secretHowto: document.getElementById('screen-secretHowto'),
+    secretGame: document.getElementById('screen-secretGame'),
+    secretResult: document.getElementById('screen-secretResult')
   };
   function show(name){
     Object.keys(screens).forEach(function(k){ screens[k].hidden = (k !== name); });
@@ -3560,6 +5207,7 @@
 
   function goHome(){
     show('home');
+    positionProfHotspot();
   }
 
   function exitGameToArcade(){
@@ -3586,10 +5234,362 @@
     if (!leakyBarrel.contains(e.target)) leakyTip.classList.remove('show');
   });
 
+
+  /* ---------------- secret game: hidden hotspot (home screen professor) ---------------- */
+  var PROF_HOTSPOT_IMG_W = 1536, PROF_HOTSPOT_IMG_H = 1024;
+  var PROF_HOTSPOT_BOX = { x0: 518, y0: 228, x1: 793, y1: 610 };
+
+  function positionProfHotspot(){
+    var home = screens.home;
+    var hot = document.getElementById('profHotspot');
+    if (!home || !hot || home.hidden) return;
+    var cw = home.clientWidth, ch = home.clientHeight;
+    if (!cw || !ch) return;
+    var scale = Math.max(cw / PROF_HOTSPOT_IMG_W, ch / PROF_HOTSPOT_IMG_H);
+    var dispW = PROF_HOTSPOT_IMG_W * scale, dispH = PROF_HOTSPOT_IMG_H * scale;
+    var offsetX = (cw - dispW) * 0.5;
+    var offsetY = (ch - dispH) * 0.22;
+    var left = offsetX + PROF_HOTSPOT_BOX.x0 * scale;
+    var top = offsetY + PROF_HOTSPOT_BOX.y0 * scale;
+    var width = (PROF_HOTSPOT_BOX.x1 - PROF_HOTSPOT_BOX.x0) * scale;
+    var height = (PROF_HOTSPOT_BOX.y1 - PROF_HOTSPOT_BOX.y0) * scale;
+
+    /* never let the hidden hotspot cover the real game cards below it — */
+    /* on very tall/narrow screens the background scales up enough that the */
+    /* professor's figure can slide down into the cabinet grid's territory. */
+    var grid = document.getElementById('cabinetGrid');
+    if (grid){
+      var homeRect = home.getBoundingClientRect();
+      var gridRect = grid.getBoundingClientRect();
+      var gridTopLocal = gridRect.top - homeRect.top;
+      var maxBottom = gridTopLocal - 6;
+      if (top + height > maxBottom){
+        height = maxBottom - top;
+      }
+    }
+
+    if (height < 10 || width < 10){
+      hot.style.display = 'none';
+      return;
+    }
+    hot.style.display = '';
+    hot.style.left = left + 'px';
+    hot.style.top = top + 'px';
+    hot.style.width = width + 'px';
+    hot.style.height = height + 'px';
+  }
+  window.addEventListener('resize', function(){
+    if (!screens.home.hidden) positionProfHotspot();
+  });
+
+  var profHotspotEl = document.getElementById('profHotspot');
+  profHotspotEl.addEventListener('click', function(){ openSecretGate(); });
+
+  /* ---------------- secret game: password gate ---------------- */
+  var secretPassModal = document.getElementById('secretPassModal');
+  var secretPassInput = document.getElementById('secretPassInput');
+  var secretPassError = document.getElementById('secretPassError');
+  var secretPassSubmitBtn = document.getElementById('secretPassSubmitBtn');
+  var secretPassCancelBtn = document.getElementById('secretPassCancelBtn');
+
+  function openSecretGate(){
+    secretPassInput.value = '';
+    secretPassInput.classList.remove('wrong');
+    secretPassError.textContent = ' ';
+    secretPassModal.hidden = false;
+    setTimeout(function(){ secretPassInput.focus(); }, 30);
+  }
+  function closeSecretGate(){
+    secretPassModal.hidden = true;
+  }
+  function checkSecretPassword(){
+    var val = String(secretPassInput.value || '').trim().toLowerCase();
+    if (val === 'rat'){
+      closeSecretGate();
+      show('secretHowto');
+    } else {
+      secretPassInput.classList.remove('wrong');
+      void secretPassInput.offsetWidth;
+      secretPassInput.classList.add('wrong');
+      secretPassError.textContent = 'Not it. Try again.';
+      secretPassInput.value = '';
+      secretPassInput.focus();
+    }
+  }
+  secretPassSubmitBtn.addEventListener('click', checkSecretPassword);
+  secretPassCancelBtn.addEventListener('click', closeSecretGate);
+  secretPassInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); checkSecretPassword(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); closeSecretGate(); }
+  });
+
+  var SECRET_START_TIME = 60;
+  var SECRET_TIME_BONUS = 15;
+
+  var secretState = {
+    qIdx: 0,
+    filled: [],
+    timeLeft: SECRET_START_TIME,
+    timerId: null,
+    ended: false,
+    endedByTimeout: false,
+    totalCollected: 0,
+    cardsCleared: 0,
+    cleared: [],
+    snapshot: {},
+    highestSeenIdx: -1
+  };
+
+  var secretRoundDisplay = document.getElementById('secretRoundDisplay');
+  var secretTimerDisplay = document.getElementById('secretTimerDisplay');
+  var secretScoreDisplay = document.getElementById('secretScoreDisplay');
+  var secretRoundBanner = document.getElementById('secretRoundBanner');
+  var secretPromptTag = document.getElementById('secretPromptTag');
+  var secretPromptText = document.getElementById('secretPromptText');
+  var secretProgress = document.getElementById('secretProgress');
+  var secretSlots = document.getElementById('secretSlots');
+  var secretTypeInput = document.getElementById('secretTypeInput');
+  var secretTypeFeedback = document.getElementById('secretTypeFeedback');
+  var secretSubmitBtn = document.getElementById('secretSubmitBtn');
+  var secretSkipBtn = document.getElementById('secretSkipBtn');
+  var secretExitBtn = document.getElementById('secretExitBtn');
+
+  var SECRET_TOTAL_REQUIRED = SECRET_QUESTIONS.reduce(function(sum, q){ return sum + q.answers.length; }, 0);
+
+  function escapeHtml(s){
+    var d = document.createElement('div');
+    d.textContent = String(s == null ? '' : s);
+    return d.innerHTML;
+  }
+
+  function startSecretGame(){
+    if (secretState.timerId) clearInterval(secretState.timerId);
+    secretState.qIdx = 0;
+    secretState.timeLeft = SECRET_START_TIME;
+    secretState.totalCollected = 0;
+    secretState.cardsCleared = 0;
+    secretState.ended = false;
+    secretState.endedByTimeout = false;
+    secretState.cleared = SECRET_QUESTIONS.map(function(){ return false; });
+    secretState.snapshot = {};
+    secretState.highestSeenIdx = -1;
+    show('secretGame');
+    updateSecretHud();
+    renderSecretQuestion();
+    secretTimerDisplay.textContent = secretState.timeLeft;
+    secretState.timerId = setInterval(secretTick, 1000);
+  }
+
+  function secretTick(){
+    secretState.timeLeft--;
+    secretTimerDisplay.textContent = Math.max(0, secretState.timeLeft);
+    if (secretState.timeLeft <= 0){
+      clearInterval(secretState.timerId);
+      secretState.endedByTimeout = true;
+      if (!secretState.cleared[secretState.qIdx]){
+        secretState.snapshot[secretState.qIdx] = secretState.filled.slice();
+      }
+      finishSecretGame();
+    }
+  }
+
+  function updateSecretHud(){
+    secretRoundDisplay.textContent = (secretState.qIdx + 1) + '/' + SECRET_QUESTIONS.length;
+    secretScoreDisplay.textContent = secretState.totalCollected + '/' + SECRET_TOTAL_REQUIRED;
+  }
+
+  function renderSecretQuestion(){
+    var q = SECRET_QUESTIONS[secretState.qIdx];
+    secretState.filled = q.answers.map(function(){ return false; });
+    secretState.highestSeenIdx = Math.max(secretState.highestSeenIdx, secretState.qIdx);
+    updateSecretHud();
+    secretPromptTag.textContent = q.hint;
+    secretPromptText.textContent = q.prompt;
+    secretRoundBanner.textContent = 'QUESTION ' + (secretState.qIdx + 1) + ' OF ' + SECRET_QUESTIONS.length;
+    renderSecretSlots(q);
+    secretTypeInput.value = '';
+    secretTypeInput.classList.remove('correct', 'wrong');
+    secretTypeFeedback.textContent = '\u00a0';
+    secretTypeFeedback.className = 'type-feedback';
+    setTimeout(function(){ secretTypeInput.focus(); }, 30);
+  }
+
+  function renderSecretSlots(q){
+    var filledCount = secretState.filled.filter(Boolean).length;
+    secretProgress.textContent = filledCount + ' of ' + q.answers.length + ' collected';
+    secretSlots.innerHTML = '';
+    if (q.answers.length <= 1) return;
+    q.answers.forEach(function(group, i){
+      var el = document.createElement('div');
+      el.className = 'secret-slot' + (secretState.filled[i] ? ' filled' : '');
+      el.textContent = secretState.filled[i] ? group[0] : '?';
+      secretSlots.appendChild(el);
+    });
+  }
+
+  function bestFuzzyMatchAcrossSlots(input, q){
+    var best = null, bestIdx = -1;
+    q.answers.forEach(function(group, i){
+      if (secretState.filled[i]) return;
+      var m = bestFuzzyMatch(input, group);
+      if (m && (!best || m.distance < best.distance)){
+        best = m;
+        bestIdx = i;
+      }
+    });
+    return bestIdx === -1 ? null : { idx: bestIdx, match: best };
+  }
+
+  function submitSecretAnswer(){
+    if (secretState.ended) return;
+    var val = secretTypeInput.value;
+    if (!val.trim()) return;
+    var q = SECRET_QUESTIONS[secretState.qIdx];
+    var found = bestFuzzyMatchAcrossSlots(val, q);
+    if (found){
+      secretState.filled[found.idx] = true;
+      secretState.totalCollected++;
+      secretTypeInput.classList.remove('wrong');
+      secretTypeInput.classList.add('correct');
+      secretTypeInput.value = '';
+      updateSecretHud();
+      renderSecretSlots(q);
+      var allFilled = secretState.filled.every(Boolean);
+      if (allFilled){
+        secretState.cleared[secretState.qIdx] = true;
+        delete secretState.snapshot[secretState.qIdx];
+        secretState.timeLeft += SECRET_TIME_BONUS;
+        secretTimerDisplay.textContent = Math.max(0, secretState.timeLeft);
+        secretState.cardsCleared++;
+        secretTypeFeedback.textContent = 'Card cleared! +' + SECRET_TIME_BONUS + 's';
+        secretTypeFeedback.className = 'type-feedback close';
+        setTimeout(function(){
+          if (secretState.ended) return;
+          secretState.qIdx++;
+          if (secretState.qIdx >= SECRET_QUESTIONS.length){
+            finishSecretGame();
+          } else {
+            renderSecretQuestion();
+          }
+        }, 450);
+      } else {
+        secretTypeFeedback.textContent = '\u00a0';
+        secretTypeFeedback.className = 'type-feedback';
+        setTimeout(function(){ secretTypeInput.classList.remove('correct'); secretTypeInput.focus(); }, 300);
+      }
+    } else {
+      secretTypeInput.classList.remove('correct');
+      secretTypeInput.classList.add('wrong');
+      secretTypeFeedback.textContent = 'Not quite \u2014 try again.';
+      secretTypeFeedback.className = 'type-feedback wrong';
+      secretTypeInput.value = '';
+      setTimeout(function(){ secretTypeInput.classList.remove('wrong'); }, 300);
+    }
+  }
+
+  function skipSecretQuestion(){
+    if (secretState.ended) return;
+    secretState.snapshot[secretState.qIdx] = secretState.filled.slice();
+    secretState.qIdx++;
+    if (secretState.qIdx >= SECRET_QUESTIONS.length){
+      finishSecretGame();
+    } else {
+      renderSecretQuestion();
+    }
+  }
+
+  function exitSecretGame(){
+    if (secretState.timerId) clearInterval(secretState.timerId);
+    secretState.ended = true;
+    goHome();
+  }
+
+  function finishSecretGame(){
+    if (secretState.timerId) clearInterval(secretState.timerId);
+    secretState.ended = true;
+    show('secretResult');
+    var reached = Math.min(secretState.qIdx + 1, SECRET_QUESTIONS.length);
+    document.getElementById('secretResultSub').textContent = secretState.endedByTimeout ?
+      ('Time ran out at question ' + reached + ' of ' + SECRET_QUESTIONS.length + '.') :
+      ('You made it through all ' + SECRET_QUESTIONS.length + ', with ' + Math.max(0, secretState.timeLeft) + 's to spare.');
+    var table = document.getElementById('secretResultTable');
+    table.innerHTML =
+      '<tr><td>Answers collected</td><td>' + secretState.totalCollected + ' / ' + SECRET_TOTAL_REQUIRED + '</td></tr>' +
+      '<tr><td>Questions cleared</td><td>' + secretState.cardsCleared + ' / ' + SECRET_QUESTIONS.length + '</td></tr>' +
+      '<tr class="total"><td>Reached question</td><td>' + reached + ' / ' + SECRET_QUESTIONS.length + '</td></tr>';
+    renderSecretReviewList();
+  }
+
+  function renderSecretReviewList(){
+    var container = document.getElementById('secretReviewMissed');
+    container.innerHTML = '';
+    var missedIdxs = [];
+    for (var i = 0; i < SECRET_QUESTIONS.length; i++){
+      if (!secretState.cleared[i]) missedIdxs.push(i);
+    }
+    if (!missedIdxs.length){
+      var p = document.createElement('p');
+      p.className = 'review-clean';
+      p.textContent = 'Clean sweep — every question cleared.';
+      container.appendChild(p);
+      return;
+    }
+    var list = document.createElement('ul');
+    list.className = 'review-list';
+    missedIdxs.forEach(function(idx){
+      var q = SECRET_QUESTIONS[idx];
+      var filled = secretState.snapshot[idx] || q.answers.map(function(){ return false; });
+      var li = document.createElement('li');
+
+      var tagSpan = document.createElement('span');
+      tagSpan.className = 'review-tag';
+      tagSpan.textContent = 'Q' + (idx + 1);
+      li.appendChild(tagSpan);
+
+      var textNode = document.createTextNode(' ' + q.prompt);
+      li.appendChild(textNode);
+
+      var gotCount = filled.filter(Boolean).length;
+      var statusSpan = document.createElement('span');
+      statusSpan.className = 'review-status';
+      statusSpan.textContent = (idx > secretState.highestSeenIdx) ?
+        'not reached' : (gotCount + ' of ' + q.answers.length + ' collected');
+      li.appendChild(statusSpan);
+
+      var answersDiv = document.createElement('div');
+      answersDiv.className = 'secret-review-answers';
+      answersDiv.innerHTML = q.answers.map(function(group, gi){
+        var cls = filled[gi] ? 'got' : 'missing';
+        var mark = filled[gi] ? '✓ ' : '• ';
+        return '<span class="' + cls + '">' + mark + escapeHtml(group[0]) + '</span>';
+      }).join(' &nbsp; ');
+      li.appendChild(answersDiv);
+
+      list.appendChild(li);
+    });
+    container.appendChild(list);
+  }
+
+
+  secretSubmitBtn.addEventListener('click', submitSecretAnswer);
+  secretSkipBtn.addEventListener('click', skipSecretQuestion);
+  secretExitBtn.addEventListener('click', exitSecretGame);
+  secretTypeInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); submitSecretAnswer(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); skipSecretQuestion(); }
+  });
+
+  document.getElementById('secretStartBtn').addEventListener('click', startSecretGame);
+  document.getElementById('secretHowtoHomeBtn').addEventListener('click', goHome);
+  document.getElementById('secretPlayAgainBtn').addEventListener('click', startSecretGame);
+  document.getElementById('secretResultHomeBtn').addEventListener('click', goHome);
+
+
   /* ---------------- init ---------------- */
   renderArcadeGrid();
   GAMES.filter(function(g){ return g.status === 'ready' && !g.practiceMode; }).forEach(subscribePeek);
   show('home');
+  positionProfHotspot();
 })();
 </script>
 
